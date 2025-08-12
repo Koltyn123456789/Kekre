@@ -1,0 +1,198 @@
+--// SERVICES
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+--// CLEANUP old GUI
+local existing = game.CoreGui:FindFirstChild("BlancUI")
+if existing then existing:Destroy() end
+
+--// CREATE MAIN GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BlancUI"
+ScreenGui.Parent = game.CoreGui
+ScreenGui.ResetOnSpawn = false
+
+-- MAIN FRAME
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 340, 0, 240)
+mainFrame.Position = UDim2.new(0.5, -170, 0.5, -120)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = ScreenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 8)
+mainCorner.Parent = mainFrame
+
+-- DRAGGING
+local dragging, dragInput, dragStart, startPos
+local function update(input)
+	local delta = input.Position - dragStart
+	mainFrame.Position = UDim2.new(
+		startPos.X.Scale, startPos.X.Offset + delta.X,
+		startPos.Y.Scale, startPos.Y.Offset + delta.Y
+	)
+end
+mainFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+mainFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
+
+-- TAB HOLDER
+local tabHolder = Instance.new("Frame")
+tabHolder.Size = UDim2.new(0, 90, 1, 0)
+tabHolder.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+tabHolder.BorderSizePixel = 0
+tabHolder.Parent = mainFrame
+
+local tabList = Instance.new("UIListLayout")
+tabList.SortOrder = Enum.SortOrder.LayoutOrder
+tabList.Parent = tabHolder
+
+-- CONTENT HOLDER
+local contentFrame = Instance.new("Frame")
+contentFrame.Size = UDim2.new(1, -90, 1, 0)
+contentFrame.Position = UDim2.new(0, 90, 0, 0)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+local pages = {}
+
+local function createTab(name)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 40)
+	btn.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.Text = name
+	btn.Parent = tabHolder
+	
+	local page = Instance.new("Frame")
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.Visible = false
+	page.Parent = contentFrame
+	pages[name] = page
+	
+	btn.MouseButton1Click:Connect(function()
+		for _, p in pairs(pages) do p.Visible = false end
+		page.Visible = true
+	end)
+end
+
+-- CREATE TABS
+createTab("Freeze")
+createTab("Jump Higher")
+createTab("Speed")
+createTab("Misc")
+
+pages["Freeze"].Visible = true -- default
+
+-- ======== FREEZE TAB ========
+do
+	local freezeBtn = Instance.new("TextButton")
+	freezeBtn.Size = UDim2.new(0, 200, 0, 50)
+	freezeBtn.Position = UDim2.new(0, 20, 0, 20)
+	freezeBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+	freezeBtn.TextColor3 = Color3.new(1, 1, 1)
+	freezeBtn.Font = Enum.Font.GothamBold
+	freezeBtn.TextSize = 16
+	freezeBtn.Text = "Freeze: OFF"
+	freezeBtn.Parent = pages["Freeze"]
+
+	local freezeEnabled = false
+	local function getCharHumanoid()
+		local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+		return char, char:WaitForChild("Humanoid")
+	end
+	local function freezeChar(c, h)
+		for _, part in pairs(c:GetChildren()) do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+			end
+		end
+		h.WalkSpeed, h.JumpPower = 0, 0
+	end
+	local function unfreezeChar(c, h)
+		for _, part in pairs(c:GetChildren()) do
+			if part:IsA("BasePart") then
+				part.Anchored = false
+			end
+		end
+		h.WalkSpeed, h.JumpPower = 16, 50
+	end
+
+	freezeBtn.MouseButton1Click:Connect(function()
+		freezeEnabled = not freezeEnabled
+		freezeBtn.Text = "Freeze: " .. (freezeEnabled and "ON" or "OFF")
+		local c, h = getCharHumanoid()
+		if freezeEnabled then
+			freezeChar(c, h)
+		else
+			unfreezeChar(c, h)
+		end
+	end)
+end
+
+-- ======== JUMP HIGHER TAB ========
+do
+	local jumpBtn = Instance.new("TextButton")
+	jumpBtn.Size = UDim2.new(0, 240, 0, 50)
+	jumpBtn.Position = UDim2.new(0, 20, 0, 20)
+	jumpBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	jumpBtn.TextColor3 = Color3.new(1, 1, 1)
+	jumpBtn.Font = Enum.Font.GothamBold
+	jumpBtn.TextScaled = true
+	jumpBtn.Text = "Hold to Jump Higher"
+	jumpBtn.Parent = pages["Jump Higher"]
+
+	local player = LocalPlayer
+	local character = player.Character or player.CharacterAdded:Wait()
+	local humanoid = character:WaitForChild("Humanoid")
+	local normalJump = humanoid.JumpPower
+	local holding = false
+	local boost = 0
+
+	jumpBtn.MouseButton1Down:Connect(function()
+		holding = true
+		boost = 0
+		while holding do
+			boost = math.min(boost + 5, 500)
+			humanoid.JumpPower = boost
+			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			task.wait(0.05)
+		end
+	end)
+	jumpBtn.MouseButton1Up:Connect(function()
+		holding = false
+		humanoid.JumpPower = normalJump
+	end)
+
+	player.CharacterAdded:Connect(function(char)
+		character = char
+		humanoid = char:WaitForChild("Humanoid")
+		normalJump = humanoid.JumpPower
+	end)
+end
+
+-- SPEED & MISC pages are empty for now
